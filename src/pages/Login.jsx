@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import "../styles/passwordToggle.css";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL; // Replace with your actual API base URL
 
 export default function Login() {
   const { login } = useAuth();
@@ -12,6 +14,28 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
+
+  // Trigger Azure SQL wake-up as soon as the page mounts
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/warmup`).catch(() => {
+      // Ignore errors; the goal is just to trigger Azure to start booting
+    });
+  }, []);
+
+  // Show a helpful status message if login takes longer than 4 seconds
+  useEffect(() => {
+    if (!busy) {
+      setWakingUp(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setWakingUp(true);
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -81,6 +105,11 @@ export default function Login() {
           </div>
         </div>
 
+        {wakingUp ? (
+          <p className="form-banner-info">
+            It looks like the server is waking up. Please wait a moment...
+          </p>
+        ) : null}
         <Button type="submit" variant="primary" block disabled={busy}>
           {busy ? "Logging in..." : "Log in"}
         </Button>
